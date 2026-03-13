@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>🛡️ Aegis-X Sentinel</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --sidebar: #1e1e1e;
+      --card: #252526;
+      --text: #e1e1e1;
+      --text-dim: #888;
+      --accent: #007acc;
+      --green: #4ec9b0;
+      --border: #333;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); overflow: hidden;
+    }
+    .app { display: flex; flex-direction: column; height: 100vh; }
+    .header {
+      padding: 0 20px; background: var(--sidebar); display: flex; align-items: center; justify-content: space-between;
+      -webkit-app-region: drag; border-bottom: 1px solid var(--border); height: 45px;
+    }
+    .header-title { font-weight: 700; font-size: 13px; letter-spacing: 0.5px; }
+    .stats { font-family: monospace; font-size: 11px; background: #000; padding: 4px 10px; border-radius: 4px; border: 1px solid #333; }
+    
+    .main { display: flex; flex: 1; overflow: hidden; }
+    
+    .sidebar { 
+      width: 320px; background: var(--sidebar); border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 15px; padding: 20px;
+    }
+    .sidebar h3 { font-size: 11px; font-weight: 800; color: var(--text-dim); margin: 0 0 5px 0; }
+    
+    .board { flex: 1; display: flex; gap: 15px; padding: 20px; background: var(--bg); overflow-x: auto; }
+    .column { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 12px; }
+    .column h3 { font-size: 10px; font-weight: 800; color: var(--text-dim); margin: 0; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    
+    .card { 
+      background: var(--card); padding: 15px; border-radius: 8px; 
+      border: 1px solid transparent; transition: all 0.2s;
+    }
+    .card:hover { border-color: #444; background: #2d2d2d; }
+    .card h4 { margin: 0 0 8px 0; font-size: 14px; font-weight: 600; }
+    .card p { margin: 0; font-size: 12px; color: var(--text-dim); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    
+    .card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 15px; }
+    .phase-tag { font-size: 9px; font-weight: 700; background: #333; padding: 2px 6px; border-radius: 3px; color: #aaa; }
+    
+    button { 
+      background: #333; color: white; border: none; padding: 6px 12px; 
+      border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 500;
+    }
+    button.primary { background: var(--accent); }
+    button.ghost { background: transparent; border: 1px solid #444; }
+    button.ghost:hover { background: #333; }
+    
+    input, textarea { 
+      background: #111; border: 1px solid var(--border); color: white; 
+      padding: 10px; border-radius: 6px; font-size: 13px; outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--accent); }
+    textarea { flex: 1; min-height: 200px; font-family: 'SF Mono', monospace; }
+    
+    .modal-overlay { 
+      position: fixed; top: 0; left: 0; right: 0; bottom: 0; 
+      background: rgba(0,0,0,0.85); z-index: 100; display: none; align-items: center; justify-content: center;
+    }
+    .modal { 
+      width: 85%; height: 85%; background: var(--sidebar); border: 1px solid var(--border);
+      border-radius: 12px; display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .modal-header { padding: 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; }
+    .modal-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+    .prompt-preview { padding: 15px 20px; background: #111; border-bottom: 1px solid var(--border); font-size: 13px; color: #aaa; font-style: italic; }
+    .terminal { flex: 1; background: #000; color: var(--green); padding: 20px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; line-height: 1.5; overflow: auto; white-space: pre-wrap; }
+    .modal-footer { padding: 15px 20px; border-top: 1px solid var(--border); text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="header-title">🛡️ AEGIS-X SENTINEL</div>
+      <div class="stats" id="stats">RAM: -- GB Used</div>
+    </div>
+    <div class="main">
+      <div class="sidebar">
+        <div>
+          <h3>JOB TITLE</h3>
+          <input type="text" id="title" style="width:100%" placeholder="e.g. Git Audit">
+        </div>
+        <div>
+          <h3>WORKING DIRECTORY</h3>
+          <input type="text" id="wd" style="width:100%" value="~/Developer">
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column">
+          <h3>PROMPT</h3>
+          <textarea id="prompt" placeholder="Ask Gemini to perform a task..."></textarea>
+        </div>
+        <button class="primary" style="padding:12px" onclick="saveJob()">Add to Backlog</button>
+      </div>
+      <div class="board" id="board">
+        <div class="column" id="col-backlog"><h3>BACKLOG</h3></div>
+        <div class="column" id="col-progress"><h3>IN PROGRESS</h3></div>
+        <div class="column" id="col-completed"><h3>COMPLETED</h3></div>
+        <div class="column" id="col-failed"><h3>FAILED</h3></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-overlay" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-title" style="margin:0">Job Output</h2>
+          <div id="modal-wd" style="font-size:11px; color:#888; margin-top:5px"></div>
+        </div>
+        <button class="ghost" onclick="cloneJobFromModal()">Clone Prompt</button>
+      </div>
+      <div class="modal-body">
+        <div class="prompt-preview" id="modal-prompt"></div>
+        <div class="terminal" id="terminal"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="primary" onclick="closeModal()">Close Window</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let jobs = [];
+    let selectedJobId = null;
+
+    async function refresh() {
+      jobs = await window.electron.getJobs();
+      render();
+      const ram = await window.electron.getRam();
+      document.getElementById('stats').innerText = 'RAM: ' + ram;
+    }
+
+    function render() {
+      const cols = {
+        'Backlog': 'col-backlog',
+        'In Progress': 'col-progress',
+        'Completed': 'col-completed',
+        'Failed': 'col-failed'
+      };
+      
+      Object.values(cols).forEach(id => {
+        const div = document.getElementById(id);
+        const title = div.querySelector('h3').outerHTML;
+        div.innerHTML = title;
+      });
+
+      jobs.sort((a,b) => b.createdAt - a.createdAt).forEach(job => {
+        const colId = cols[job.phase] || 'col-failed';
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <h4>${job.title || 'Untitled Job'}</h4>
+          <p>${job.prompt}</p>
+          <div class="card-footer">
+            <div class="phase-tag">${job.phase.toUpperCase()}</div>
+            <div style="display:flex; gap:8px">
+              <button class="ghost" style="padding:4px 8px" onclick="viewJob('${job.id}')">View</button>
+              ${job.phase === 'Backlog' || job.phase === 'Failed' ? 
+                `<button class="primary" style="padding:4px 8px" onclick="startJob('${job.id}')">${job.phase === 'Failed' ? 'Retry' : 'Start'}</button>` : ''}
+            </div>
+          </div>
+        `;
+        document.getElementById(colId).appendChild(card);
+      });
+    }
+
+    async function saveJob() {
+      const title = document.getElementById('title').value;
+      const prompt = document.getElementById('prompt').value;
+      const wd = document.getElementById('wd').value;
+      if (!prompt) return;
+
+      const newJob = {
+        id: 'job-' + Date.now(),
+        title, prompt, workingDirectory: wd,
+        phase: 'Backlog', output: '', createdAt: Date.now()
+      };
+      
+      jobs.push(newJob);
+      await window.electron.saveJobs(jobs);
+      render();
+      document.getElementById('title').value = '';
+      document.getElementById('prompt').value = '';
+    }
+
+    function viewJob(id) {
+      const job = jobs.find(j => j.id === id);
+      selectedJobId = id;
+      document.getElementById('modal-title').innerText = job.title || 'Untitled Job';
+      document.getElementById('modal-wd').innerText = 'WD: ' + job.workingDirectory;
+      document.getElementById('modal-prompt').innerText = job.prompt;
+      document.getElementById('terminal').innerText = job.output || 'Waiting for output...';
+      document.getElementById('modal-overlay').style.display = 'flex';
+      
+      // Auto scroll terminal
+      const term = document.getElementById('terminal');
+      term.scrollTop = term.scrollHeight;
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').style.display = 'none';
+      selectedJobId = null;
+    }
+
+    function cloneJobFromModal() {
+      const job = jobs.find(j => j.id === selectedJobId);
+      if (job) {
+        document.getElementById('title').value = job.title;
+        document.getElementById('prompt').value = job.prompt;
+        document.getElementById('wd').value = job.workingDirectory;
+        closeModal();
+      }
+    }
+
+    function startJob(id) {
+      const job = jobs.find(j => j.id === id);
+      job.phase = 'In Progress';
+      job.output = '';
+      window.electron.runJob(job);
+      render();
+    }
+
+    window.electron.onChunk(data => {
+      const job = jobs.find(j => j.id === data.id);
+      if (job) {
+        job.output += data.text;
+        if (selectedJobId === data.id) {
+          const term = document.getElementById('terminal');
+          term.innerText = job.output;
+          term.scrollTop = term.scrollHeight;
+        }
+      }
+    });
+
+    window.electron.onDone(data => {
+      const job = jobs.find(j => j.id === data.id);
+      if (job) {
+        job.phase = data.code === 0 ? 'Completed' : 'Failed';
+        window.electron.saveJobs(jobs);
+        render();
+      }
+    });
+
+    setInterval(refresh, 5000);
+    refresh();
+  </script>
+</body>
+</html>
